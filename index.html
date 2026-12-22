@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Adaptive Traffic Signal System — Live Demo</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: Inter, system-ui, sans-serif; background: #f6f7fb; color: #172033; }
+    .container { width: min(900px, calc(100% - 32px)); margin: 0 auto; }
+    header { background: linear-gradient(135deg, #14532d, #16a34a); color: #fff; padding: 42px 0 34px; }
+    h1 { margin: 0 0 10px; font-size: clamp(28px, 5vw, 44px); }
+    header p { margin: 0; color: #dcfce7; line-height: 1.6; max-width: 700px; }
+    .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 20px; padding: 24px; margin: 24px 0; }
+    .lane { display: grid; grid-template-columns: 90px 1fr 90px; gap: 14px; align-items: center; margin: 16px 0; }
+    input[type="range"] { width: 100%; }
+    button { background: #16a34a; color: #fff; border: 0; border-radius: 12px; padding: 13px 20px; font: inherit; font-weight: 700; cursor: pointer; }
+    .result { margin-top: 20px; line-height: 1.7; }
+    .signal { display: inline-block; width: 14px; height: 14px; border-radius: 50%; background: #22c55e; margin-right: 8px; }
+    .muted { color: #64748b; }
+    footer { color: #64748b; padding: 24px 0; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container">
+      <h1>AI Adaptive Traffic Signal System</h1>
+      <p>Smart India Hackathon project demo. Instead of a fixed timer, green time depends on how many vehicles are waiting on each side. Empty sides are skipped.</p>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="card">
+      <h2>Set vehicles on each side</h2>
+      <div id="lanes"></div>
+      <button id="planButton" type="button">Generate Signal Plan</button>
+      <div id="result" class="result"></div>
+    </section>
+
+    <section class="card">
+      <h2>How it works</h2>
+      <p class="muted">Cameras or sensors count vehicles on every approach road. The controller gives more green time to busier lanes, skips lanes with zero vehicles, and keeps green time between 10 and 60 seconds so traffic keeps flowing smoothly.</p>
+    </section>
+  </main>
+
+  <footer class="container">Built by Bhanu Pratap Raghav — B.Tech CSE, JECRC University, Jaipur.</footer>
+
+  <script>
+    const laneNames = ["North", "South", "East", "West"];
+    const defaultCounts = [25, 8, 0, 40];
+    const lanesBox = document.getElementById("lanes");
+    const resultBox = document.getElementById("result");
+
+    laneNames.forEach((name, index) => {
+      const row = document.createElement("div");
+      row.className = "lane";
+      row.innerHTML = `
+        <strong>${name}</strong>
+        <input type="range" min="0" max="60" value="${defaultCounts[index]}" id="lane-${index}">
+        <span id="count-${index}">${defaultCounts[index]} vehicles</span>
+      `;
+      lanesBox.appendChild(row);
+      row.querySelector("input").addEventListener("input", (event) => {
+        document.getElementById(`count-${index}`).textContent = `${event.target.value} vehicles`;
+      });
+    });
+
+    function greenTime(vehicles) {
+      if (vehicles === 0) return 0;
+      return Math.max(10, Math.min(60, vehicles * 2));
+    }
+
+    document.getElementById("planButton").addEventListener("click", () => {
+      const lanes = laneNames.map((name, index) => ({
+        name,
+        vehicles: Number(document.getElementById(`lane-${index}`).value)
+      }));
+
+      const active = lanes
+        .filter((lane) => lane.vehicles > 0)
+        .sort((a, b) => b.vehicles - a.vehicles);
+
+      const adaptiveTotal = active.reduce((sum, lane) => sum + greenTime(lane.vehicles), 0);
+      const fixedTotal = lanes.length * 120;
+
+      resultBox.innerHTML = `
+        <h3>Signal plan for this cycle</h3>
+        ${active.length ? active.map((lane) => `
+          <p><span class="signal"></span><strong>${lane.name}</strong> gets GREEN for
+          <strong>${greenTime(lane.vehicles)} seconds</strong> (${lane.vehicles} vehicles)</p>
+        `).join("") : "<p>No vehicles anywhere. All signals stay red / standby.</p>"}
+        <p><strong>Fixed timer cycle:</strong> ${fixedTotal} seconds<br>
+        <strong>Adaptive cycle:</strong> ${adaptiveTotal} seconds<br>
+        <strong>Time saved:</strong> ${fixedTotal - adaptiveTotal} seconds</p>
+      `;
+    });
+
+    document.getElementById("planButton").click();
+  </script>
+</body>
+</html>
